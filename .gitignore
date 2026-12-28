@@ -1,0 +1,39 @@
+# Local editor, platform and production state
+.DS_Store
+._*
+.hallmark/
+.codex/
+.idea/
+.vscode/
+node_modules/
+__pycache__/
+制作/原声/
+*.dat
+*.wav
+.env
+.env.*
+# Native builds, devices and signing material
+dist/
+build/
+.gradle/
+local.properties
+*.dmg
+*.apk
+*.aab
+*.app/
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+*.key
+*.pem
+*.p8
+*.ks
+*.idsig
+*.pass
+*.password
+*.provisionprofile
+*.xcuserstate
+xcuserdata/
+# Locally rendered videos remain separate from the redistributable sources
+/*.mp4

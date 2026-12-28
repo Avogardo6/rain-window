@@ -1,0 +1,132 @@
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('node:url')
+const url=pathToFileURL(path.resolve('雨窗.html')).href
+const root='/private/tmp/rain-pane'
+fs.mkdirSync(root,{recursive:true})
+;(async()=>{
+ const errors=[],requests=[]
+ const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']})
+ try {
+ const c=await b.newContext({offline:true,viewport:{width:1280,height:800},reducedMotion:'reduce'})
+ async function fresh(){
+  const p=await c.newPage()
+  p.setDefaultTimeout(5200)
+  p.on('pageerror',e=>errors.push(String(e)))
+  p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
+  await p.addInitScript(()=>{
+    const native=Date.now
+    window.advance=0;Date.now=()=>native()+window.advance
+    window.fastFinish=()=>{advance+=state.end-Date.now()+20;tick()}
+  })
+  return p
+ }
+ const p=await fresh(),click=s=>p.click(s),txt=s=>p.textContent(s),shot=k=>p.screenshot({path:root+'/'+k+'.jpg',quality:95})
+ await p.goto(url)
+ await p.waitForFunction(()=>document.querySelector('#glass').dataset.engine)
+ assert.equal(await txt('#time'),'25:00')
+ await click('#options')
+ await p.fill('[name=work]','0');await click('#config [type=submit]')
+ assert.ok(await p.isVisible('#settings'))
+ await p.fill('[name=work]','1');await p.fill('[name=cycle]','2')
+ await click('#config [type=submit]')
+ assert.equal(await txt('#time'),'01:00')
+ await click('#start')
+ await p.waitForFunction(()=>sound.playing&&!sound.pending&&cue.active)
+ await p.waitForTimeout(1100)
+ await p.reload()
+ assert.equal(await p.isVisible('#restoreBell'),true)
+ await p.mouse.click(1020,350)
+ await p.waitForFunction(()=>cue.active&&document.querySelector('#restoreBell').hidden)
+ assert.ok(await p.evaluate(()=>state.end>Date.now()))
+ await click('#start')
+ const pause=await txt('#time')
+ await p.waitForTimeout(1200);assert.equal(await txt('#time'),pause)
+ await p.reload();assert.equal(await txt('#time'),pause)
+ await click('#reset');await click('#back')
+ assert.equal(await txt('#time'),pause)
+ await click('#reset');await click('#yes')
+ assert.equal(await txt('#time'),'01:00')
+ await click('#start')
+ await click('#options');await p.fill('[name=work]','2');await click('#config [type=submit]')
+ assert.equal(await p.evaluate(()=>state.total),60000)
+ await p.evaluate(()=>{advance+=state.end-Date.now()+7;document.getElementById('start').click()})
+ assert.equal(await txt('#time'),'05:00')
+ assert.equal(await p.evaluate(()=>state.end),0)
+ assert.equal(await txt('#today'),'今日 1 轮')
+ await click('#skip');assert.equal(await txt('#time'),'02:00')
+ await click('#options');await p.check('[name=auto]');await click('#config [type=submit]')
+ await click('#start');await p.evaluate(()=>fastFinish())
+ assert.equal(await p.evaluate(()=>state.mode),2)
+ assert.ok(await p.evaluate(()=>state.end>Date.now()))
+ assert.equal(await txt('#today'),'今日 2 轮')
+ await p.evaluate(()=>fastFinish())
+ assert.equal(await p.evaluate(()=>state.end),0)
+ await click('#stats');assert.equal(await txt('#sum'),'今天已专注 3 分钟')
+ await p.keyboard.press('Escape')
+ await click('#start');await click('#skip');await click('#yes')
+ assert.equal(await txt('#today'),'今日 2 轮')
+ await click('#modes button:nth-child(3)');assert.equal(await txt('#time'),'15:00')
+ await click('#modes button:nth-child(1)');await click('#start')
+ await click('#reset')
+ await p.evaluate(()=>{advance+=state.end-Date.now()+15;document.getElementById('yes').click()})
+ assert.equal(await p.evaluate(()=>state.mode),1)
+ await p.evaluate(()=>fastFinish())
+ await click('#mix');await p.evaluate(()=>{document.querySelector('#bed').value=21;document.querySelector('#bed').dispatchEvent(new Event('input'))})
+ await click('#linkPlay');await p.keyboard.press('Escape')
+ await click('#scenes button:nth-child(3)')
+ await p.reload()
+ assert.equal(await txt('#track'),'暮色灯塔')
+ assert.equal(await p.inputValue('#bed'),'41')
+ assert.equal(await p.evaluate(()=>prefs.bed[0]),21)
+ assert.equal(await p.getAttribute('#linkPlay','aria-checked'),'false')
+ await p.keyboard.press('2')
+ assert.equal(await txt('#track'),'杉林晨雾')
+ await p.keyboard.press('h');assert.equal(await p.evaluate(()=>$('controls').inert),true)
+ await p.mouse.click(655,320);assert.equal(await p.evaluate(()=>$('controls').inert),false)
+ await p.keyboard.press('Space');assert.ok(await p.evaluate(()=>state.end>0))
+ assert.equal(await p.evaluate(()=>sound.playing),false)
+ const other=await fresh()
+ await other.goto(url)
+ await other.waitForFunction(()=>state.end>0)
+ await click('#start');await other.waitForFunction(()=>!state.end)
+ await other.close()
+ await p.keyboard.press('1')
+ await p.waitForTimeout(400)
+ const before=await p.screenshot({clip:{x:885,y:345,width:60,height:60}})
+ await p.mouse.move(840,370);await p.mouse.down()
+ await p.mouse.move(1030,370,{steps:12});await p.mouse.up()
+ await p.waitForTimeout(250)
+ assert.notDeepEqual(before,await p.screenshot({clip:{x:885,y:345,width:60,height:60}}))
+ await shot('wipe')
+ for(const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[970,640],[1024,768],[1280,720],[1366,768],[1920,1080],[568,320],[667,375],[844,390]]){
+  await p.setViewportSize({width,height})
+  const fails=await p.evaluate(()=>{
+   const issues=[]
+   for(const s of ['header','#scenes','#play','#clock','#start','#skip','#time','#transport','#mix','#stats','#options','#full']){
+     const b=document.querySelector(s).getBoundingClientRect()
+     if(b.left<0||b.right>innerWidth+.5||b.top<0||b.bottom>innerHeight+1)issues.push(s)
+   }
+   for(const [a,b] of [['header','#modes'],['#transport','footer'],['#round','footer']]){
+    if(document.querySelector(a).getBoundingClientRect().bottom>document.querySelector(b).getBoundingClientRect().top)issues.push(a+' vs '+b)
+   }
+   return issues
+  })
+  assert.deepEqual(fails,[],width+'x'+height+' '+fails)
+ }
+ await p.setViewportSize({width:1280,height:800})
+ await p.evaluate(()=>{localStorage.setItem(timerKey,'{}');localStorage.setItem(prefsKey,'{"air":null,"scene":88}')})
+ await p.reload();assert.equal(await txt('#time'),'25:00')
+ const q=await fresh()
+ await q.addInitScript(()=>{
+   const get=HTMLCanvasElement.prototype.getContext
+   HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args)}
+   Object.defineProperty(window,'localStorage',{get(){throw Error('storage blocked')}})
+ })
+ await q.goto(url);await q.waitForFunction(()=>document.querySelector('canvas').dataset.engine==='canvas')
+ await q.click('#start');await q.waitForFunction(()=>sound.playing)
+ await q.click('#scenes button:nth-child(2)')
+ await q.screenshot({path:root+'/fallback.jpg'})
+ assert.equal(await q.evaluate(()=>saved),false)
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
+ console.log('PASS: offline, refresh, pause, boundary clicks, skipped and completed rounds, automatic long break, daily minutes, wipe, preferences, keyboard, tabs, 12 viewports, damaged/blocked storage, non-WebGL fallback')
+ }finally{await b.close();if(errors.length)console.error(errors)}
+})().catch(e=>{console.error(e);process.exitCode=1})

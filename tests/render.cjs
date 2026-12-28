@@ -1,0 +1,27 @@
+const {chromium}=require('playwright'), {pathToFileURL}=require('node:url'),path=require('node:path')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']})
+ try {
+ const page=await browser.newPage({viewport:{width:1440,height:900}})
+ page.on('console',m=>console.log(m.type(),m.text().slice(0,280)))
+ page.on('pageerror',e=>console.error(e))
+ await page.context().setOffline(true)
+ await page.goto(pathToFileURL(path.resolve('雨窗.html')).href)
+ require('fs').mkdirSync('/private/tmp/rain-pane',{recursive:true})
+ const shot=async(name,delay=500)=>{await page.waitForTimeout(delay);await page.screenshot({path:'/private/tmp/rain-pane/'+name+'.jpg',quality:94})}
+ await shot('main',1600)
+ await page.evaluate(()=>{prefs.travel=false})
+ console.log(await page.evaluate(()=>[document.title,document.querySelector('canvas').dataset.engine,document.querySelector('canvas').width,document.querySelector('#time').getBoundingClientRect().toJSON()]))
+ await page.click('#start');await shot('running',1150)
+ await page.click('#mix');await shot('mixer')
+ await page.click('#options');await shot('config')
+ await page.click('#stats');await shot('stats')
+ await page.click('#scenes button:nth-child(2)');await shot('forest',1700)
+ await page.setViewportSize({width:390,height:844});await shot('mforest')
+ await page.click('#scenes button:nth-child(3)');await shot('mcoast',1700)
+ await page.click('#scenes button:nth-child(1)');await shot('mobile',1750)
+ await page.click('#options');await shot('mconfig')
+ await page.keyboard.press('Escape');await page.setViewportSize({width:320,height:568});await shot('small')
+ await page.setViewportSize({width:667,height:375});await shot('horizontal')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
