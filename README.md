@@ -77,6 +77,23 @@ node tests/offline.cjs
 
 浏览器测试另需可由 Node.js 加载的 Playwright 和本机 Chrome。`media/` 已包含所有运行素材，原始录音工程和本地签名材料不在仓库中。
 
+### Android 和 macOS
+
+两个应用都内置同一份离线 HTML。计划、计时进度和偏好保存在各自的应用中，彼此独立，也不会自动导入浏览器记录。回到前台会根据截止时间补算。系统冻结、休眠或退出时，结束提示音可能延迟或错过。
+
+**Android 8.0 及以上**　请使用更新过的 Android System WebView。应用不申请联网权限，系统返回键可收起计划、设置和确认框。在 macOS 或 Linux 准备 JDK 17、Android SDK Platform 36、Build Tools 36.0.0、OpenSSL、zip 和 unzip，设置 `JAVA_HOME`、`ANDROID_HOME` 后运行以下命令。
+
+```sh
+export RAIN_KEYS="$HOME/.rain-window-signing"
+# 仅第一次自行签名时运行。已有签名时跳过，并将 RAIN_KEYS 指向原目录。
+bash android/keygen.sh
+bash android/build.sh
+```
+
+输出为 `dist/雨窗-1.0.0.apk`。升级须使用相同的签名，请将签名目录加密备份，不要提交或分享其中的文件。构建脚本会验证签名、文件对齐、应用入口、权限及 HTML 的逐字节一致性。
+
+**Apple 芯片 Mac，macOS 14 及以上**　用带 Swift 6 的 Xcode 命令行工具运行 `bash macos/build.sh`。脚本会在独立的临时 WebKit 存储中检查计时、清单、11 处窗景和 22 条音轨，然后编译应用并校验 `dist/雨窗-1.0.0.dmg`。打开镜像，把「雨窗」拖入「应用程序」即可。本机构建使用临时签名，未做 Apple 公证。
+
 ### 维护
 
 窗景与音轨对应关系、取景位置、默认音量和循环起止时间在 `src/scenes.json`，按数组下标兼容旧版存档。主界面在 `src/window.html` 和 `src/player.css`，清单在 `src/plans.js`，计时核心在 `src/timer.js`，界面、悬浮小钟和恢复逻辑在 `src/player.js`，环境声在 `src/audio.js`，雨滴模拟、折射和 Canvas 后备实现位于 `src/glass.js`。
